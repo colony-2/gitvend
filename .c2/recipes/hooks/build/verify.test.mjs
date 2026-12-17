@@ -19,6 +19,7 @@ async function fixture(t, mode = '') {
   const tool = `#!${process.execPath}
 const fs = require('fs'); const path = require('path');
 const name = path.basename(process.argv[1]); const args = process.argv.slice(2);
+if (process.env.GOWORK !== 'off') { console.error('Go workspace must be disabled'); process.exit(18); }
 if (args[0] === '--version' || args[0] === 'version') { console.log(name + ' fixture version'); process.exit(0); }
 if (name === 'make') {
   if (args[0] === 'check') {
@@ -52,7 +53,7 @@ if (name === 'go' && process.env.FIXTURE_MODE === 'tidy') { console.error('modul
     fs.writeFileSync(path.join(bin, name), tool, { mode: 0o755 });
   }
   const config = { worktree: root, directory: '.', candidate: git(root, 'rev-parse', 'HEAD'), outbox,
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FIXTURE_MODE: mode } };
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GOWORK: path.join(temporary, 'go.work'), FIXTURE_MODE: mode } };
   const run = async () => {
     const result = await verify(config);
     return { result, evidence: JSON.parse(fs.readFileSync(path.join(outbox, 'evidence.json'))) };
@@ -69,6 +70,7 @@ test('five-command fixture success retains logs, skips, outputs and integrity', 
   assert.equal(evidence.vet, 'passed');
   assert.equal(evidence.skips.length, 1);
   assert.equal(evidence.tools.length, 8);
+  assert.equal(evidence.execution_environment.gowork, 'off');
 });
 
 test('failure preserves original exit, unattempted vet and independent successes', async t => {

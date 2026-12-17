@@ -83,8 +83,8 @@ function installedGoBins() {
 }
 
 export async function executionEnvironment(env, bins = installedGoBins()) {
-  const prepared = { ...env, GOTOOLCHAIN: 'local', GOENV: 'off' };
-  const resolution = { source: 'PATH', probes: [], credential_helpers: 'reset for local fixtures; command-line helpers remain usable' };
+  const prepared = { ...env, GOTOOLCHAIN: 'local', GOENV: 'off', GOWORK: 'off' };
+  const resolution = { source: 'PATH', probes: [], gowork: prepared.GOWORK, credential_helpers: 'reset for local fixtures; command-line helpers remain usable' };
   const executable = filename => { try { fs.accessSync(filename, fs.constants.X_OK); return fs.statSync(filename).isFile(); } catch { return false; } };
   if (!(env.PATH || '').split(path.delimiter).some(bin => executable(path.join(bin, 'go')))) {
     resolution.source = 'unavailable';

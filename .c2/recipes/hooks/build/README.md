@@ -19,7 +19,8 @@ self-provisioning is disabled. No production credentials are needed.
 
 Go verbose output exposes test skips. A fresh owned temporary Go cache forces
 actual execution without test-only flags leaking into vet. The cache is removed
-after checks. Architecture overrides and inherited Go/Make flags are cleared;
+after checks. Go workspaces are disabled (`GOWORK=off`), so the hook uses the
+candidate's module pins. Architecture overrides and inherited Go/Make flags are cleared;
 race support stays enabled. Timeout limits are 20 minutes for check and 10 minutes
 each for the other commands. Timeouts terminate the owned process group.
 
