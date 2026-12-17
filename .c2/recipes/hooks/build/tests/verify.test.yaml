@@ -11,7 +11,7 @@ cases:
     documents: {}
   mocks:
     ops:
-    - match: {op: command_execution}
+    - match: {node_path: gitvend-build-verify/verify_candidate}
       behavior:
         mode: return
         outputs:
@@ -27,6 +27,8 @@ cases:
   - {type: output_equals, path: summary, value: Five fixture checks passed.}
   - type: cel_true
     expr: '"result.json" in outputs.artifact_refs && "evidence.json" in outputs.artifact_refs'
+  - type: cel_true
+    expr: '!("sqlite-smoke-linux-amd64.log" in outputs.artifact_refs)'
 - id: failed-contract
   type: integration_case
   inputs:
@@ -67,3 +69,64 @@ cases:
         error:
           message: command execution failed
   expect_error: command execution failed
+- id: staged-amd64-smoke-passes
+  type: integration_case
+  inputs: &artifact_delivery
+    api_version: c2.build-hook/v1
+    request: Verify the staged Linux/amd64 provider.
+    target_directory: .
+    candidate: fixture
+    base: fixture
+    documents:
+      review/jobdb-gitvend-secret-provider-linux-amd64:
+        kind: value
+        name: review/jobdb-gitvend-secret-provider-linux-amd64
+        format: text
+        value: mock provider bytes
+  mocks:
+    ops:
+    - match: {node_path: gitvend-build-verify/verify_candidate}
+      behavior: &candidate_passed
+        mode: return
+        outputs:
+          stdout: '{"status":"passed","summary":"Five fixture checks passed."}'
+          stderr: ''
+          exit_code: 0
+        artifacts:
+          result.json: '{"status":"passed"}'
+          evidence.json: '{"fixture":true}'
+    - match: {node_path: gitvend-build-verify/smoke_provider_amd64}
+      behavior:
+        mode: return
+        outputs:
+          stdout: '{"status":"passed"}'
+          stderr: ''
+          exit_code: 0
+        artifacts:
+          sqlite-smoke-linux-amd64.log: Smoke passed.
+  assertions:
+  - {type: output_equals, path: status, value: passed}
+  - {type: output_equals, path: summary, value: Five fixture checks passed. Staged Linux/amd64 provider smoke passed.}
+  - type: cel_true
+    expr: 'size(outputs.artifact_refs) == 3 && "sqlite-smoke-linux-amd64.log" in outputs.artifact_refs'
+- id: staged-amd64-smoke-failure-blocks
+  type: integration_case
+  inputs: *artifact_delivery
+  mocks:
+    ops:
+    - match: {node_path: gitvend-build-verify/verify_candidate}
+      behavior: *candidate_passed
+    - match: {node_path: gitvend-build-verify/smoke_provider_amd64}
+      behavior:
+        mode: return
+        outputs:
+          stdout: '{"status":"failed"}'
+          stderr: ''
+          exit_code: 0
+        artifacts:
+          sqlite-smoke-linux-amd64.log: Staged Gitvend provider SHA-256 mismatch.
+  assertions:
+  - {type: output_equals, path: status, value: failed}
+  - {type: output_equals, path: summary, value: 'Five fixture checks passed. Staged Linux/amd64 provider smoke failed; see sqlite-smoke-linux-amd64.log.'}
+  - type: cel_true
+    expr: 'size(outputs.artifact_refs) == 3 && "sqlite-smoke-linux-amd64.log" in outputs.artifact_refs'

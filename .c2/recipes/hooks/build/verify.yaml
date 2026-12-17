@@ -24,6 +24,9 @@ input_schema:
 inputs:
   target_directory: ${{ inputs.target_directory }}
   candidate: ${{ inputs.candidate }}
+  documents: ${{ inputs.?documents.orValue({}) }}
+vars:
+  smoke_requested: ${{ 'review/jobdb-gitvend-secret-provider-linux-amd64' in inputs.documents }}
 sequence:
 - id: verify_candidate
   op: command_execution
@@ -37,8 +40,37 @@ sequence:
     run: |
       set -eu
       node "$WORKTREE/.c2/recipes/hooks/build/verify.mjs"
+- id: smoke_provider_amd64
+  when: vars.smoke_requested
+  op: command_execution
+  const: true
+  execution_needs:
+    base: 'ubuntu*amd64'
+  artifacts:
+    provider: ${{ inputs.documents['review/jobdb-gitvend-secret-provider-linux-amd64'] }}
+  inputs:
+    env:
+      WORKTREE: ${{ context.environment.op.worktree_path }}
+      INBOX: ${{ context.environment.op.inbox }}
+      OUTBOX: ${{ context.environment.op.outbox }}
+    run: |
+      set -eu
+      log="$OUTBOX/sqlite-smoke-linux-amd64.log"
+      : > "$log"
+      if bash "$WORKTREE/.c2/recipes/hooks/build/sqlite-smoke.sh" "$INBOX/provider" >> "$log" 2>&1; then
+        printf '%s\n' '{"status":"passed"}'
+      else
+        printf '%s\n' '{"status":"failed"}'
+      fi
 outputs:
   api_version: c2.build-hook/v1
-  status: ${{ json_parse(sequence.verify_candidate.outputs.stdout).status }}
-  summary: ${{ json_parse(sequence.verify_candidate.outputs.stdout).summary }}
-  artifact_refs: "${{ {'result.json': sequence.verify_candidate.artifacts['result.json'], 'evidence.json': sequence.verify_candidate.artifacts['evidence.json']} }}"
+  status: >-
+    ${{ vars.smoke_requested && json_parse(sequence.smoke_provider_amd64.outputs.stdout).status != 'passed'
+      ? 'failed' : json_parse(sequence.verify_candidate.outputs.stdout).status }}
+  summary: >-
+    ${{ json_parse(sequence.verify_candidate.outputs.stdout).summary + (vars.smoke_requested
+      ? (json_parse(sequence.smoke_provider_amd64.outputs.stdout).status == 'passed'
+        ? ' Staged Linux/amd64 provider smoke passed.' : ' Staged Linux/amd64 provider smoke failed; see sqlite-smoke-linux-amd64.log.') : '') }}
+  artifact_refs: >-
+    ${{ jq([{'result.json': sequence.verify_candidate.artifacts['result.json'], 'evidence.json': sequence.verify_candidate.artifacts['evidence.json']},
+      vars.smoke_requested ? {'sqlite-smoke-linux-amd64.log': sequence.smoke_provider_amd64.artifacts['sqlite-smoke-linux-amd64.log']} : {}], 'add') }}

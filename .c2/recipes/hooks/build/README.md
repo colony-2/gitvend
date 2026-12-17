@@ -12,6 +12,15 @@ CI selection baseline: `ea025082843ef5f3163787a4b134f40c78725e96`.
 The current host is tested. Compose, other host/platform runs, release packaging,
 signing, publication and deployment remain outside the hook's coverage.
 
+When `documents` includes `review/jobdb-gitvend-secret-provider-linux-amd64`,
+the hook also runs a smoke task on `ubuntu*amd64`. It checks the landed provider's
+SHA-256 before and after using it as the actual plugin in a fresh loopback SQLite
+runtime. It builds the pinned JobDB CLI and wire probe, never the provider under
+test. The smoke verifies both signatures and exact grants, and checks that protocol
+v1 preserves the registered cell identity despite conflicting job metadata. It
+returns `sqlite-smoke-linux-amd64.log` without keys or JWTs. Without that document,
+the five ordinary verification checks still run; this smoke is not a release check.
+
 Preexisting requirements: Go matching go.mod, Make, Git with git-http-backend,
 C compiler/race support, Node/npm, tar, writable temporary/cache storage and local
 networking/subprocess support. Module downloads may retrieve dependencies; Go
